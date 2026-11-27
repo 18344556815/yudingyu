@@ -1,0 +1,9 @@
+# Dependency names only: not a verified lock of the Linux training environment.
+# Install a CUDA-compatible PyTorch build separately if necessary.
+torch
+recbole
+numpy<2
+pandas
+scipy
+scikit-learn
+tqdm

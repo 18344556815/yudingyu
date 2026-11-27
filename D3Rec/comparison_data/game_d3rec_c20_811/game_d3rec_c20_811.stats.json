@@ -1,0 +1,29 @@
+{
+  "dataset_name": "game_d3rec_c20_811",
+  "split_ratio": [
+    8,
+    1,
+    1
+  ],
+  "max_seq_len": 200,
+  "drop_duplicate_user_item": false,
+  "cache_keys": [
+    "clean_df",
+    "enc_dict",
+    "item_enc",
+    "num_cate",
+    "user_enc"
+  ],
+  "num_users": 31572,
+  "num_items": 6070,
+  "num_categories": 12,
+  "num_interactions": 1351659,
+  "min_user_interactions": 20,
+  "min_item_interactions": 20,
+  "train_interactions": 1055520,
+  "valid_interactions": 146016,
+  "test_interactions": 150123,
+  "train_rows": 1023948,
+  "valid_rows": 146016,
+  "test_rows": 150123
+}
