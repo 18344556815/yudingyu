@@ -1,0 +1,22 @@
+{
+  "dataset_name": "movie_shared_811",
+  "split_ratio": [
+    8,
+    1,
+    1
+  ],
+  "drop_num": 20,
+  "drop_rating": 4,
+  "max_seq_len": 200,
+  "num_users": 5148,
+  "num_items": 2380,
+  "num_categories": 18,
+  "num_interactions": 553277,
+  "train_interactions": 438464,
+  "valid_interactions": 57136,
+  "test_interactions": 57677,
+  "train_rows": 433316,
+  "valid_rows": 57136,
+  "test_rows": 57677,
+  "density": 0.04515721206897678
+}

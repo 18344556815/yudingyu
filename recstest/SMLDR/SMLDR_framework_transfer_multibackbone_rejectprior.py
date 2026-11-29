@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 
 import argparse
 import copy
@@ -879,7 +879,7 @@ class SMLDRGRU4RecTransfer(GRU4Rec, SMLDRTransferMixin):
 
 
 WORKSPACE_ROOT = Path(__file__).resolve().parents[2]
-BENCHMARK_DATA_ROOT = WORKSPACE_ROOT / "D3Rec" / "comparison_data"
+BENCHMARK_DATA_ROOT = WORKSPACE_ROOT / "datasets"
 DATASET_NAME = "movie_shared_811"
 
 FRAMEWORK_MODEL_REGISTRY = {
@@ -1166,5 +1166,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
-

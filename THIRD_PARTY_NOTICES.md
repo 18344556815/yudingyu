@@ -2,7 +2,7 @@
 
 This package contains the author's SMLDR experiment scripts and a D3Rec preprocessing
 component. D3Rec upstream: https://github.com/c0natus/D3Rec
-The existing D3Rec CC BY 4.0 license is preserved in `D3Rec/LICENSE`.
+The existing D3Rec CC BY 4.0 license is preserved in `preprocessing/LICENSE`.
 It is not a blanket license for SMLDR or for any dataset. SMLDR's own code license
 has not yet been selected by the authors.
 

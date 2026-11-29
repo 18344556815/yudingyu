@@ -24,18 +24,31 @@ Extract the data as described below before running training or evaluation.
 
 ## Layout
 
+```text
+recstest/SMLDR/   Model, reranking baselines, metrics, and shared evaluation helpers
+tools/           Training, validation selection, and inference entry points
+preprocessing/   Optional raw-data conversion tools and third-party license
+datasets/        Dataset statistics and extracted benchmark files
+data/            Three processed benchmark ZIP archives
+scripts/         Runnable example and data verification utility
+```
+
+The former `D3Rec/` directory has been removed. Use `tools/` for experiments,
+`preprocessing/` for optional conversion, and `datasets/` for extracted data.
+Dataset identifiers and model module names are unchanged.
+
+
 - `data/`: processed ML-1M, Anime, and Steam Game archives.
 - `recstest/SMLDR/SMLDR_framework_transfer_multibackbone_rejectprior.py`: model and losses.
 - `recstest/SMLDR/smldr_transfer_common.py`: data helpers and evaluation.
 - `recstest/SMLDR/alpha_ndcg.py`: alpha-NDCG implementation.
-- `D3Rec/tools/run_smldr_framework_mmr_dpp_unified.py`: training and baseline runner.
-- `D3Rec/tools/select_smldr_final_div_weight_on_valid.py`: validation selection and optional one-time test.
-- `D3Rec/tools/infer_smldr_final_div_weight_sweep.py`: test-set control curves.
-- `D3Rec/tools/export_*`: original preprocessing/export utilities.
+- `tools/run_smldr_framework_mmr_dpp_unified.py`: training and baseline runner.
+- `tools/select_smldr_final_div_weight_on_valid.py`: validation selection and optional one-time test.
+- `tools/infer_smldr_final_div_weight_sweep.py`: test-set control curves.
+- `preprocessing/`: optional preprocessing/export utilities and their third-party license.
 - `data_manifest.json`: dataset statistics, file sizes and SHA-256 checksums.
 
-Keep these directory names: the original scripts resolve imports and data relative
-to this layout. Run commands from the repository root.
+The scripts resolve imports and dataset locations relative to the repository root. Run commands from the repository root.
 
 ## Environment
 
@@ -57,8 +70,8 @@ python -m pip freeze > training-environment.txt
 
 These counts are read from the existing processed dataset metadata, not recomputed
 from the raw datasets. All three metadata files specify an 8:1:1 split.
-The Anime metadata records `order_mode=d3rec`; do not describe all datasets as
-timestamp-sorted without checking their preprocessing.
+The Anime metadata records `order_mode=d3rec`, which follows its original
+preprocessing order rather than guaranteeing chronological ordering.
 
 The processed archives are included in [`data/`](data/):
 
@@ -75,7 +88,9 @@ python -m zipfile -e data/game_d3rec_c20_811.zip .
 python scripts/verify_data.py
 ```
 
-Each dataset contains `.train.inter`, `.valid.inter`, `.test.inter`, and `.item`.
+Each archive extracts into `datasets/<dataset>/` and contains `.train.inter`,
+`.valid.inter`, `.test.inter`, `.item`, and statistics. The reorganized archives
+preserve all original item and interaction bytes; only directory paths changed.
 Do not randomly repartition them. The ZIP archives are tracked in Git; extracted
 interaction and item files are ignored. SHA-256 checksums are recorded in
 `data_manifest.json`. See `THIRD_PARTY_NOTICES.md` for source and licensing information.
@@ -97,10 +112,20 @@ from the declared grid, writes the selection first, and only then evaluates test
 data when `--validation-only` is absent. Do not select a main-result coefficient
 from the test sweep. Test sweeps are for reporting the prespecified control curve.
 
-The example disables inference user weights explicitly (`w_u=1`); history-derived
-weights during training are retained. Training fusion strength and inference
-fusion strength are separate settings. Pass the actual training hyperparameters
+Personalized inference weights are enabled by default. The example explicitly
+passes `--enable-inference-wu`, so score fusion uses
+`standardized_accuracy_score + lambda_f * w_u * standardized_diversity_score`.
+The same personalized setting is used for validation selection and final testing.
+The explicit `--disable-inference-wu` option remains available for ablation.
+Training fusion strength and inference fusion strength are separate settings.
+Pass the actual training hyperparameters
 when loading a checkpoint: the validation script checks for mismatches.
+
+Selection writes `<output_stem>_validation_sweep.csv` for all candidate weights
+and `<output_stem>_selection.json` for the locked choice and inference settings.
+Without `--validation-only`, the requested output CSV contains the single test
+result at the selected weight. `InferenceUseWu` / `inference_use_wu` records
+whether personalized weights were used.
 
 ## Evaluation protocol
 
@@ -109,12 +134,12 @@ targets are grouped by user and training items are masked. At test time, targets
 are grouped test items and training plus validation items are masked; the sequence
 input still uses training history. This is not rolling insertion of test feedback.
 Dataset construction uses split files to align item IDs; the selector does not use
-test metrics to choose the fusion coefficient. Preserve this distinction in the paper.
+test metrics to choose the fusion coefficient.
 
 ## Checks
 
 ```bash
-python D3Rec/tools/test_select_smldr_final_div_weight_on_valid.py
+python tools/test_select_smldr_final_div_weight_on_valid.py
 python scripts/verify_data.py
 ```
 

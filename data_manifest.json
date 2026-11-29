@@ -1,5 +1,5 @@
 {
-  "status": "Processed benchmark archives included in data/; original file checksums preserved.",
+  "status": "Processed archives extract into datasets/; original data records and split checksums preserved.",
   "datasets": {
     "movie_shared_811": {
       "statistics": {
@@ -26,29 +26,29 @@
       },
       "files": [
         {
-          "path": "D3Rec/comparison_data/movie_shared_811/movie_shared_811.item",
+          "path": "datasets/movie_shared_811/movie_shared_811.item",
           "bytes": 20920,
           "sha256": "a196c321726fd632e960812988507bccb2d2664bb30fc6c5440044555b9462c1"
         },
         {
-          "path": "D3Rec/comparison_data/movie_shared_811/movie_shared_811.test.inter",
+          "path": "datasets/movie_shared_811/movie_shared_811.test.inter",
           "bytes": 36391808,
           "sha256": "ed8da9020927214f95f01caad44055725334eaa80f81c0af70a5ec67800916ad"
         },
         {
-          "path": "D3Rec/comparison_data/movie_shared_811/movie_shared_811.train.inter",
+          "path": "datasets/movie_shared_811/movie_shared_811.train.inter",
           "bytes": 151772635,
           "sha256": "4d87b36e13a1f1f2c7a6ff02d7301ea24232ac70fbd96dba098d110756f923bf"
         },
         {
-          "path": "D3Rec/comparison_data/movie_shared_811/movie_shared_811.valid.inter",
+          "path": "datasets/movie_shared_811/movie_shared_811.valid.inter",
           "bytes": 34243222,
           "sha256": "168faa342d4307c5dd0c78d9e5669713027a3242c2265648abdfedde141f9000"
         }
       ],
       "archive": "movie_shared_811.zip",
-      "archive_bytes": 8361850,
-      "archive_sha256": "c71192838950f8daabb98559f755663abc56e5a92708b4720596acb4a7cb5559",
+      "archive_bytes": 8361720,
+      "archive_sha256": "00550bf30f3414dc7081e7e7231f3fe20768fcf612258f31082a70f7e8649b68",
       "archive_path": "data/movie_shared_811.zip"
     },
     "anime_d3rec_811": {
@@ -77,29 +77,29 @@
       },
       "files": [
         {
-          "path": "D3Rec/comparison_data/anime_d3rec_811/anime_d3rec_811.item",
+          "path": "datasets/anime_d3rec_811/anime_d3rec_811.item",
           "bytes": 103134,
           "sha256": "1cf835e3dfd5e3a4e43195e2ed1da2a20d7ec4adbf09d462dafe323e9dd1ca82"
         },
         {
-          "path": "D3Rec/comparison_data/anime_d3rec_811/anime_d3rec_811.test.inter",
+          "path": "datasets/anime_d3rec_811/anime_d3rec_811.test.inter",
           "bytes": 41790404,
           "sha256": "7c350caf7016a288e9542324adaa2ec32442ef62d3b33dadcb3007f1f451ba4d"
         },
         {
-          "path": "D3Rec/comparison_data/anime_d3rec_811/anime_d3rec_811.train.inter",
+          "path": "datasets/anime_d3rec_811/anime_d3rec_811.train.inter",
           "bytes": 190574588,
           "sha256": "fb3d885d84276b09b2b4c7d7c950ddb02a9321957e77cd27415da354d1afba62"
         },
         {
-          "path": "D3Rec/comparison_data/anime_d3rec_811/anime_d3rec_811.valid.inter",
+          "path": "datasets/anime_d3rec_811/anime_d3rec_811.valid.inter",
           "bytes": 39922202,
           "sha256": "b613ebd42b8d5a42e8b8b1dc9fa8d9c78c21d56343e41d1039880d4dfa2bf996"
         }
       ],
       "archive": "anime_d3rec_811.zip",
-      "archive_bytes": 14442387,
-      "archive_sha256": "2875047685c7754c85940c414e7b411ec2be9e9b40900c7ec0633fa388511d9f",
+      "archive_bytes": 14442257,
+      "archive_sha256": "3e79f6cac20a05b63ba33888dbb660ec2a5d9b15ae817813b9bb12176116cfb0",
       "archive_path": "data/anime_d3rec_811.zip"
     },
     "game_d3rec_c20_811": {
@@ -134,29 +134,29 @@
       },
       "files": [
         {
-          "path": "D3Rec/comparison_data/game_d3rec_c20_811/game_d3rec_c20_811.item",
+          "path": "datasets/game_d3rec_c20_811/game_d3rec_c20_811.item",
           "bytes": 61870,
           "sha256": "1c3517971fbeda2d5987c5cb54869c38ab9dbe95334487f4f498d8974d202372"
         },
         {
-          "path": "D3Rec/comparison_data/game_d3rec_c20_811/game_d3rec_c20_811.test.inter",
+          "path": "datasets/game_d3rec_c20_811/game_d3rec_c20_811.test.inter",
           "bytes": 49222338,
           "sha256": "2fb93c30a0a54b14c289aa79844dbfe380bca762912296f769485457a134740e"
         },
         {
-          "path": "D3Rec/comparison_data/game_d3rec_c20_811/game_d3rec_c20_811.train.inter",
+          "path": "datasets/game_d3rec_c20_811/game_d3rec_c20_811.train.inter",
           "bytes": 178746579,
           "sha256": "ff5b973fd030d629150bf94fbe7c4dc8e5246e6e1a5aa8add1096dcb0741973f"
         },
         {
-          "path": "D3Rec/comparison_data/game_d3rec_c20_811/game_d3rec_c20_811.valid.inter",
+          "path": "datasets/game_d3rec_c20_811/game_d3rec_c20_811.valid.inter",
           "bytes": 44383047,
           "sha256": "7378d2489940cbce4f927c327ff5f3594e8e2f7b120409b16ab65ce4ad720fde"
         }
       ],
       "archive": "game_d3rec_c20_811.zip",
-      "archive_bytes": 20423994,
-      "archive_sha256": "f50b1beaee46395e80ea84d27144ca63da4dbe29d21236839cc38a2e91da1629",
+      "archive_bytes": 20423864,
+      "archive_sha256": "08c2d6d1ca247abe8a60fa4a1d101530c4f4353932bf332ceb31190487061d8f",
       "archive_path": "data/game_d3rec_c20_811.zip"
     }
   }

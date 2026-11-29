@@ -16,3 +16,7 @@ recstest/SMLDR/results/
 
 # Prepared processed-data archives; extracted data remain ignored.
 !data/*.zip
+
+# Optional raw inputs and preprocessing caches are local-only.
+/datasets/raw/
+/datasets/.cache/
