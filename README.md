@@ -1,38 +1,30 @@
-# SMLDR
+# CoPEx
 
-Model implementation and processed datasets for SMLDR, a controllable diversified
+Model implementation and processed datasets for CoPEx, a controllable diversified
 sequential recommendation framework with personalized exploration weights.
 
 ## Contents
 
 ```text
-smldr.py                  Core SMLDR model implementations
+CoPEx.py                  Core CoPEx model implementations
 requirements.txt          Model dependencies
 data/
-  movie_shared_811.zip     Processed ML-1M benchmark
-  anime_d3rec_811.zip      Processed Anime benchmark
-  game_d3rec_c20_811.zip    Processed Steam Game benchmark
+  ML-1M.zip     Processed ML-1M benchmark
+  Anime.zip      Processed Anime benchmark
+  Steam game.zip    Processed Steam Game benchmark
   manifest.json           Dataset statistics and SHA-256 checksums
 ```
 
-This minimal release contains the model and processed data. Training runners,
-validation-selection scripts, reranking baselines, and standalone metrics are
-available in the [previous full experiment snapshot](https://github.com/18344556815/yudingyu/tree/2cf0b8bd96f0287300c32192f18e0c5c9773d226).
-
 ## Model
 
-`smldr.py` includes the following RecBole-based implementations:
+`CoPEx.py` includes the following RecBole-based implementations:
 
-- `SMLDRSASRecTransfer`: SASRec backbone.
-- `SMLDRBERT4RecTransfer`: BERT4Rec backbone.
-- `SMLDRGRU4RecTransfer`: GRU4Rec backbone.
+- `CoPExSASRecTransfer`: SASRec backbone.
+- `CoPExBERT4RecTransfer`: BERT4Rec backbone.
 
 The shared model implements personalized exploration weights, target category
 distributions, dual-branch encoding, complementary gating, joint training losses,
-and standardized score fusion. Each class retains `calculate_loss(interaction)`
-and `full_sort_predict(interaction)` for integration into a training/evaluation
-pipeline. The class bodies and sequence-index helper are unchanged from the full
-snapshot; only the experiment orchestration and imports were removed.
+and standardized score fusion.
 
 Install the dependencies in a compatible Python environment:
 
@@ -43,82 +35,77 @@ python -m pip install -r requirements.txt
 Choose a PyTorch build compatible with your CUDA environment if using a GPU.
 The dependency list is not an exact lock of the original training environment.
 
-Import the required model class in your own pipeline:
+Apply the paper settings before constructing the RecBole configuration in your
+own pipeline:
 
 ```python
-from smldr import SMLDRSASRecTransfer
+from recbole.config import Config
+from CoPEx import CoPExSASRecTransfer, get_paper_config
 
-# config and dataset are prepared with RecBole in your own pipeline.
-model = SMLDRSASRecTransfer(config, dataset).to(config["device"])
+paper_settings = get_paper_config("Anime", "SASRec")
+config = Config(
+    model=CoPExSASRecTransfer,
+    dataset=paper_settings["dataset"],
+    config_dict=paper_settings,
+)
+# Prepare dataset with the original benchmark splits and category field in your
+# pipeline; dataset loading and training are not implemented in this module.
+model = CoPExSASRecTransfer(config, dataset).to(config["device"])
 ```
 
 Dataset configuration must load the provided item-category field `class` and
 the sequential interaction fields. Preserve the original item mapping and model
 configuration when loading a saved state dictionary.
 
-### Personalized inference
+### Paper hyperparameters
 
-Personalized `w_u` is retained by default (`inference_use_wu=True`). Fusion uses
+The settings below follow Section 5.1 (pp. 14-15) of
+*Controllable Diversified Sequential Recommendation with Personalized Exploration*.
+The paper takes precedence over earlier example commands.
 
-```text
-final_score = standardized_accuracy_score
-              + final_div_weight * w_u * standardized_diversity_score
-```
+Common settings returned by `get_paper_config` are Adam, learning rate `0.001`,
+training batch size `256`, hidden/embedding dimension `64`, `2` Transformer layers,
+`2` attention heads, and Top-`20` evaluation. Maximum history length is `200` for
+ML-1M and Steam Game and `100` for Anime. Personalized exploration uses normalized
+category entropy, and `inference_use_wu=True` retains the user-specific weight.
 
-To apply an inference coefficient chosen on validation data after loading the
-trained model in your pipeline:
+| Dataset    | Backbone | Calibration |   h0 |   Th |  rho | Training lambda_f | Inference lambda_f |
+| ---------- | -------- | ----------: | ---: | ---: | ---: | ----------------: | -----------------: |
+| ML-1M      | SASRec   |         2.0 | 0.30 | 0.15 | 0.35 |              0.25 |               0.25 |
+| ML-1M      | BERT4Rec |         2.0 | 0.55 | 0.15 | 0.35 |              0.25 |               0.25 |
+| Anime      | SASRec   |         1.5 | 0.65 | 0.15 | 0.35 |              0.25 |               0.01 |
+| Anime      | BERT4Rec |         1.5 | 0.45 | 0.30 | 0.25 |              0.25 |               0.05 |
+| Steam Game | SASRec   |         4.0 | 0.20 | 0.20 | 0.40 |              0.40 |               0.10 |
+| Steam Game | BERT4Rec |         4.0 | 0.40 | 0.40 | 0.25 |              0.40 |               0.10 |
 
-```python
-model.inference_use_wu = True
-model.final_div_weight = selected_lambda_f
-model.eval()
-```
+The six columns map to `lambda_acc_calibration`, `entropy_center`,
+`entropy_temperature`, `target_uniform_mix`, `training_final_div_weight`, and
+`inference_final_div_weight`.
 
-`selected_lambda_f` is supplied by the caller. This model module does not perform
-validation selection itself. The previous full experiment snapshot contains the
-selector that maximizes validation `AlphaNDCG@20`, saves the choice, and then
-evaluates that choice once on test data with personalized `w_u` enabled.
+Dataset names (`ML-1M`, `Anime`, `Steam Game`) and the original dataset identifiers
+are accepted by `get_paper_config`; backbone names are `SASRec` and `BERT4Rec`.
+When a published dataset is recognized, omitted framework-specific parameters
+also fall back to its paper values inside the model. Explicit configuration
+values take precedence, allowing controlled ablations. Always use
+`get_paper_config` before creating `Config` to set the backbone and trainer
+parameters as well; supplying an older config can override these paper values.
+
+The main-experiment protocol saves the checkpoint with the highest validation
+`Recall@20`, fixes its learned parameters, then selects the inference coefficient
+by validation `AlphaNDCG@20`.
 
 ## Processed datasets
 
-| Dataset archive | Users | Items | Categories | Maximum history length |
-|---|---:|---:|---:|---:|
-| [ML-1M](data/movie_shared_811.zip) | 5,148 | 2,380 | 18 | 200 |
-| [Anime](data/anime_d3rec_811.zip) | 10,716 | 3,881 | 21 | 100 |
-| [Steam Game](data/game_d3rec_c20_811.zip) | 31,572 | 6,070 | 12 | 200 |
-
-Statistics come from the processed benchmark metadata. All three benchmarks
-record an 8:1:1 split. Anime records `order_mode=d3rec`, which follows its original
-preprocessing order rather than guaranteeing chronological ordering.
+| Dataset archive                          |  Users | Items | Categories | Maximum history length |
+| ---------------------------------------- | -----: | ----: | ---------: | ---------------------: |
+| [ML-1M](data/ML-1M.zip)                  |  5,148 | 2,380 |         18 |                    200 |
+| [Anime](data/Anime.zip)                  | 10,716 | 3,881 |         21 |                    100 |
+| [Steam Game](data/Steam%20game.zip)      | 31,572 | 6,070 |         12 |                    200 |
 
 Extract from the repository root:
 
 ```bash
-python -m zipfile -e data/movie_shared_811.zip .
-python -m zipfile -e data/anime_d3rec_811.zip .
-python -m zipfile -e data/game_d3rec_c20_811.zip .
+python -m zipfile -e "data/ML-1M.zip" .
+python -m zipfile -e data/Anime.zip .
+python -m zipfile -e "data/Steam game.zip" .
 ```
-
-Each archive creates `datasets/<dataset>/` containing `.train.inter`,
-`.valid.inter`, `.test.inter`, `.item`, and `.stats.json` files. Retain these splits
-and dataset identifiers. The ZIP files and all 12 interaction/item files are
-unchanged from the preceding full release; checksums are in `data/manifest.json`.
-
-## Sources and verification
-
-Backbones are imported from [RecBole](https://github.com/RUCAIBox/RecBole).
-Dataset conversion followed the previously prepared
-[D3Rec-aligned benchmark](https://github.com/c0natus/D3Rec); this minimal version
-does not include third-party preprocessing source code.
-
-MovieLens source: [ML-1M](https://grouplens.org/datasets/movielens/1m/).
-Its [original README](https://files.grouplens.org/datasets/movielens/ml-1m-README.txt)
-governs dataset use and requires separate permission for redistribution.
-The precise upstream versions and redistribution terms of the local Anime and
-Steam benchmarks remain to be confirmed. Inclusion here does not grant additional
-dataset rights. No license has been selected for the original SMLDR code.
-
-The extraction was checked for Python syntax, unresolved internal dependencies,
-and equivalence of all model classes to the full snapshot. All three archives
-and 12 item/interaction files passed their recorded SHA-256 checksums. GPU
-training/inference and an exact environment lock have not been revalidated.

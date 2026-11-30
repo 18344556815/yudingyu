@@ -46,10 +46,10 @@
           "sha256": "168faa342d4307c5dd0c78d9e5669713027a3242c2265648abdfedde141f9000"
         }
       ],
-      "archive": "movie_shared_811.zip",
+      "archive": "ML-1M.zip",
       "archive_bytes": 8361720,
       "archive_sha256": "00550bf30f3414dc7081e7e7231f3fe20768fcf612258f31082a70f7e8649b68",
-      "archive_path": "data/movie_shared_811.zip"
+      "archive_path": "data/ML-1M.zip"
     },
     "anime_d3rec_811": {
       "statistics": {
@@ -97,10 +97,10 @@
           "sha256": "b613ebd42b8d5a42e8b8b1dc9fa8d9c78c21d56343e41d1039880d4dfa2bf996"
         }
       ],
-      "archive": "anime_d3rec_811.zip",
+      "archive": "Anime.zip",
       "archive_bytes": 14442257,
       "archive_sha256": "3e79f6cac20a05b63ba33888dbb660ec2a5d9b15ae817813b9bb12176116cfb0",
-      "archive_path": "data/anime_d3rec_811.zip"
+      "archive_path": "data/Anime.zip"
     },
     "game_d3rec_c20_811": {
       "statistics": {
@@ -154,10 +154,10 @@
           "sha256": "7378d2489940cbce4f927c327ff5f3594e8e2f7b120409b16ab65ce4ad720fde"
         }
       ],
-      "archive": "game_d3rec_c20_811.zip",
+      "archive": "Steam game.zip",
       "archive_bytes": 20423864,
       "archive_sha256": "08c2d6d1ca247abe8a60fa4a1d101530c4f4353932bf332ceb31190487061d8f",
-      "archive_path": "data/game_d3rec_c20_811.zip"
+      "archive_path": "data/Steam game.zip"
     }
   }
 }

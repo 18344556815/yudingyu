@@ -1,9 +1,11 @@
-"""SMLDR model implementations with personalized exploration and score fusion.
+"""CoPEx model implementations with personalized exploration and score fusion.
 
 Backbones are supplied by RecBole. The shared layers, complementary gating,
 loss functions, and inference computation are preserved from the full release.
 Experiment runners and evaluation utilities are intentionally kept outside this
 minimal publication. Personalized inference weighting defaults to enabled.
+Use get_paper_config(dataset, backbone) before constructing the RecBole Config
+to apply the experiment settings reported in Section 5.1 of the paper.
 """
 
 import copy
@@ -11,7 +13,84 @@ import copy
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from recbole.model.sequential_recommender import BERT4Rec, GRU4Rec, SASRec
+from recbole.model.sequential_recommender import BERT4Rec, SASRec
+
+
+# Settings explicitly reported in Section 5.1. Other framework defaults below
+# are implementation choices and are not claimed to be specified in the paper.
+PAPER_COMMON_CONFIG = {
+    "learner": "adam",
+    "learning_rate": 1e-3,
+    "train_batch_size": 256,
+    "hidden_size": 64,
+    "n_layers": 2,
+    "n_heads": 2,
+    "topk": [20],
+    "valid_metric": "Recall@20",
+    "valid_metric_bigger": True,
+    "wt_mode": "entropy",
+    "inference_use_wu": True,
+}
+
+_PAPER_PARAMETER_NAMES = (
+    "lambda_acc_calibration",
+    "entropy_center",
+    "entropy_temperature",
+    "target_uniform_mix",
+    "training_final_div_weight",
+    "inference_final_div_weight",
+)
+
+# Tuple order: calibration, h_0, T_h, rho, training lambda_f, inference lambda_f.
+PAPER_MODEL_SETTINGS = {
+    "movie_shared_811": {
+        "SASRec": (2.0, 0.30, 0.15, 0.35, 0.25, 0.25),
+        "BERT4Rec": (2.0, 0.55, 0.15, 0.35, 0.25, 0.25),
+    },
+    "anime_d3rec_811": {
+        "SASRec": (1.5, 0.65, 0.15, 0.35, 0.25, 0.01),
+        "BERT4Rec": (1.5, 0.45, 0.30, 0.25, 0.25, 0.05),
+    },
+    "game_d3rec_c20_811": {
+        "SASRec": (4.0, 0.20, 0.20, 0.40, 0.40, 0.10),
+        "BERT4Rec": (4.0, 0.40, 0.40, 0.25, 0.40, 0.10),
+    },
+}
+
+_PAPER_DATASET_ALIASES = {
+    "movie_shared_811": "movie_shared_811",
+    "ml-1m": "movie_shared_811",
+    "anime_d3rec_811": "anime_d3rec_811",
+    "anime": "anime_d3rec_811",
+    "game_d3rec_c20_811": "game_d3rec_c20_811",
+    "steam game": "game_d3rec_c20_811",
+    "steam": "game_d3rec_c20_811",
+}
+
+
+def get_paper_config(dataset, backbone):
+    """Return an independent RecBole configuration for a reported experiment.
+
+    ``final_div_weight`` starts at the training value, including checkpoint
+    validation. The reported inference value is stored separately and must be
+    applied explicitly after loading the selected checkpoint. This function
+    supplies settings only; it does not train, select, or evaluate a model.
+    """
+    dataset_key = _PAPER_DATASET_ALIASES.get(str(dataset).strip().lower())
+    backbone_key = {"sasrec": "SASRec", "bert4rec": "BERT4Rec"}.get(
+        str(backbone).strip().lower()
+    )
+    if dataset_key is None:
+        raise ValueError("Paper settings are available for ML-1M, Anime, and Steam Game only.")
+    if backbone_key is None:
+        raise ValueError("backbone must be SASRec or BERT4Rec.")
+    config = copy.deepcopy(PAPER_COMMON_CONFIG)
+    config.update(zip(_PAPER_PARAMETER_NAMES, PAPER_MODEL_SETTINGS[dataset_key][backbone_key]))
+    config["dataset"] = dataset_key
+    config["MAX_ITEM_LIST_LENGTH"] = 100 if dataset_key == "anime_d3rec_811" else 200
+    config["final_div_weight"] = config["training_final_div_weight"]
+    return config
+
 
 def gather_indexes_manual(output, gather_index):
     """Manual gather to avoid shape issues."""
@@ -22,17 +101,25 @@ def gather_indexes_manual(output, gather_index):
     return output.gather(dim=1, index=gather_index).squeeze(1)
 
 
-class SMLDRTransferMixin:
+class CoPExTransferMixin:
     def init_transfer_framework(self, config, dataset, representation_size):
         self.dataset = dataset
         self.framework_hidden_size = int(representation_size)
+        # Fill omitted framework-specific settings for the published datasets.
+        # Explicit caller settings remain valid for ablations. Backbone/trainer
+        # settings must be supplied via get_paper_config before construction.
+        dataset_name = config["dataset"] if "dataset" in config else getattr(dataset, "dataset_name", "")
+        dataset_key = _PAPER_DATASET_ALIASES.get(str(dataset_name).strip().lower())
+        backbone = "SASRec" if isinstance(self, SASRec) else "BERT4Rec"
+        paper_defaults = get_paper_config(dataset_key, backbone) if dataset_key else {}
         self.tau_kl = float(config["tau_kl"] if "tau_kl" in config else 1.0)
         self.div_rank_tau = float(config["div_rank_tau"] if "div_rank_tau" in config else 1.0)
         self.dispersion_weight = float(
             config["dispersion_weight"] if "dispersion_weight" in config else 0.5
         )
         self.lambda_acc_calibration = float(
-            config["lambda_acc_calibration"] if "lambda_acc_calibration" in config else 0.2
+            config["lambda_acc_calibration"] if "lambda_acc_calibration" in config
+            else paper_defaults.get("lambda_acc_calibration", 0.2)
         )
         self.lambda_diversity = float(
             config["lambda_diversity"] if "lambda_diversity" in config else 1.0
@@ -71,10 +158,12 @@ class SMLDRTransferMixin:
         )
         self.wt_mode = str(config["wt_mode"] if "wt_mode" in config else "entropy").lower()
         self.entropy_center = float(
-            config["entropy_center"] if "entropy_center" in config else 0.45
+            config["entropy_center"] if "entropy_center" in config
+            else paper_defaults.get("entropy_center", 0.45)
         )
         self.entropy_temperature = float(
-            config["entropy_temperature"] if "entropy_temperature" in config else 0.15
+            config["entropy_temperature"] if "entropy_temperature" in config
+            else paper_defaults.get("entropy_temperature", 0.15)
         )
         self.ablation_w_mode = str(
             config["ablation_w_mode"] if "ablation_w_mode" in config else "dynamic"
@@ -87,10 +176,12 @@ class SMLDRTransferMixin:
                 "ablation_w_mode must be one of: dynamic, fixed, zero"
             )
         self.target_uniform_mix = float(
-            config["target_uniform_mix"] if "target_uniform_mix" in config else 0.35
+            config["target_uniform_mix"] if "target_uniform_mix" in config
+            else paper_defaults.get("target_uniform_mix", 0.35)
         )
         self.final_div_weight = float(
-            config["final_div_weight"] if "final_div_weight" in config else 0.25
+            config["final_div_weight"] if "final_div_weight" in config
+            else paper_defaults.get("final_div_weight", 0.25)
         )
         self.inference_use_wu = bool(
             config["inference_use_wu"] if "inference_use_wu" in config else True
@@ -502,7 +593,7 @@ class SMLDRTransferMixin:
             for name, value in self._loss_log_sums.items()
         }
         print(
-            f"[SMLDR loss | epoch {epoch_idx} | "
+            f"[CoPEx loss | epoch {epoch_idx} | "
             f"avg {self._loss_log_count} batches] "
             f"total={averaged['total']:.6f} | "
             f"accuracy={averaged['accuracy']:.6f} | "
@@ -527,9 +618,9 @@ class SMLDRTransferMixin:
         self.reset_framework_loss_log()
 
 
-class SMLDRBERT4RecTransfer(BERT4Rec, SMLDRTransferMixin):
+class CoPExBERT4RecTransfer(BERT4Rec, CoPExTransferMixin):
     def __init__(self, config, dataset):
-        super(SMLDRBERT4RecTransfer, self).__init__(config, dataset)
+        super(CoPExBERT4RecTransfer, self).__init__(config, dataset)
         self.init_transfer_framework(config, dataset, representation_size=self.hidden_size)
         self.accuracy_input_norm = copy.deepcopy(self.LayerNorm)
         self.diversity_input_norm = copy.deepcopy(self.LayerNorm)
@@ -676,9 +767,9 @@ class SMLDRBERT4RecTransfer(BERT4Rec, SMLDRTransferMixin):
         return self.score_items(item_seq, item_seq_len)["final_scores"]
 
 
-class SMLDRSASRecTransfer(SASRec, SMLDRTransferMixin):
+class CoPExSASRecTransfer(SASRec, CoPExTransferMixin):
     def __init__(self, config, dataset):
-        super(SMLDRSASRecTransfer, self).__init__(config, dataset)
+        super(CoPExSASRecTransfer, self).__init__(config, dataset)
         self.init_transfer_framework(config, dataset, representation_size=self.hidden_size)
         self.accuracy_input_norm = copy.deepcopy(self.LayerNorm)
         self.diversity_input_norm = copy.deepcopy(self.LayerNorm)
@@ -772,60 +863,7 @@ class SMLDRSASRecTransfer(SASRec, SMLDRTransferMixin):
         return self.score_items(item_seq, item_seq_len)["final_scores"]
 
 
-class SMLDRGRU4RecTransfer(GRU4Rec, SMLDRTransferMixin):
-    def __init__(self, config, dataset):
-        super(SMLDRGRU4RecTransfer, self).__init__(config, dataset)
-        self.init_transfer_framework(config, dataset, representation_size=self.embedding_size)
-        self.accuracy_gru_layers = self.gru_layers
-        self.diversity_gru_layers = copy.deepcopy(self.gru_layers)
-        self.accuracy_dense = self.dense
-        self.diversity_dense = copy.deepcopy(self.dense)
-
-    def encode_branch(self, item_seq, item_seq_len, gru_layers, dense_layer, position_weights=None, branch_strength=1.0):
-        item_seq_emb = self.item_embedding(item_seq)
-        item_seq_emb = self.apply_branch_scaling(item_seq, item_seq_emb, position_weights, branch_strength)
-        item_seq_emb = self.emb_dropout(item_seq_emb)
-        gru_output, _ = gru_layers(item_seq_emb)
-        gru_output = dense_layer(gru_output)
-        return gather_indexes_manual(gru_output, item_seq_len - 1)
-
-    def encode_user_branches(self, item_seq, item_seq_len):
-        _, div_weights, _ = self.compute_semantic_branch_weights(item_seq, item_seq_len)
-        seq_output_acc = self.encode_branch(item_seq, item_seq_len, self.accuracy_gru_layers, self.accuracy_dense, position_weights=None, branch_strength=0.0)
-        seq_output_div = self.encode_branch(item_seq, item_seq_len, self.diversity_gru_layers, self.diversity_dense, position_weights=div_weights, branch_strength=self.div_mask_strength)
-        theta_a = self.accuracy_head(seq_output_acc)
-        theta_b = self.diversity_head(seq_output_div)
-        return theta_a, theta_b, theta_a, theta_b
-
-    def score_items(self, item_seq, item_seq_len):
-        _, _, theta_a_last, theta_b_last = self.encode_user_branches(item_seq, item_seq_len)
-        item_emb = self.item_embedding.weight
-        scores_acc = torch.matmul(theta_a_last, item_emb.transpose(0, 1))
-        scores_div = torch.matmul(theta_b_last, item_emb.transpose(0, 1))
-        w_t, p_long_raw, p_target = self.compute_diversity_context(item_seq, item_seq_len)
-        pred_cat_dist = None
-        if self.cat_field is not None and self.num_categories > 0 and self.category_predictor is not None:
-            pred_cat_dist = torch.softmax(self.category_predictor(theta_b_last), dim=-1)
-        return self.build_output_dict(scores_acc, scores_div, theta_a_last, theta_b_last, w_t, p_long_raw, p_target, pred_cat_dist)
-
-    def calculate_loss(self, interaction):
-        if self.loss_type != "CE":
-            raise NotImplementedError("The transfer framework currently supports CE loss for GRU4Rec only.")
-        item_seq = interaction[self.ITEM_SEQ]
-        item_seq_len = interaction[self.ITEM_SEQ_LEN]
-        pos_items = interaction[self.POS_ITEM_ID]
-        components = self.score_items(item_seq, item_seq_len)
-        loss_acc_ce = self.framework_ce_loss(components["scores_acc"], pos_items)
-        return self.compute_framework_losses(loss_acc_ce, components)
-
-    def full_sort_predict(self, interaction):
-        item_seq = interaction[self.ITEM_SEQ]
-        item_seq_len = interaction[self.ITEM_SEQ_LEN]
-        return self.score_items(item_seq, item_seq_len)["final_scores"]
-
-
 FRAMEWORK_MODEL_REGISTRY = {
-    "BERT4Rec": SMLDRBERT4RecTransfer,
-    "SASRec": SMLDRSASRecTransfer,
-    "GRU4Rec": SMLDRGRU4RecTransfer,
+    "BERT4Rec": CoPExBERT4RecTransfer,
+    "SASRec": CoPExSASRecTransfer,
 }
