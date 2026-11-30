@@ -4,19 +4,8 @@ __pycache__/
 .env.*
 .venv/
 saved/
-**/saved/
 log/
 log_tensorboard/
-recstest/SMLDR/results/
 *.pth
 *.pt
-*.zip
-*.inter
-*.item
-
-# Prepared processed-data archives; extracted data remain ignored.
-!data/*.zip
-
-# Optional raw inputs and preprocessing caches are local-only.
-/datasets/raw/
-/datasets/.cache/
+/datasets/

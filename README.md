@@ -1,148 +1,124 @@
 # SMLDR
 
-Research implementation of SMLDR, a controllable diversified sequential
-recommendation framework with personalized exploration weights.
+Model implementation and processed datasets for SMLDR, a controllable diversified
+sequential recommendation framework with personalized exploration weights.
 
-## Status
+## Contents
 
-This repository contains the prepared SMLDR source snapshot and the three processed benchmark archives.
-Code was copied from the experiment workspace without changing the model equations,
-losses, checkpoint loading, or evaluation protocol. GPU reproduction and dependency
-locking on the Linux training machine remain to be completed. No checkpoints are included.
+```text
+smldr.py                  Core SMLDR model implementations
+requirements.txt          Model dependencies
+data/
+  movie_shared_811.zip     Processed ML-1M benchmark
+  anime_d3rec_811.zip      Processed Anime benchmark
+  game_d3rec_c20_811.zip    Processed Steam Game benchmark
+  manifest.json           Dataset statistics and SHA-256 checksums
+```
 
-Repository: https://github.com/18344556815/yudingyu
+This minimal release contains the model and processed data. Training runners,
+validation-selection scripts, reranking baselines, and standalone metrics are
+available in the [previous full experiment snapshot](https://github.com/18344556815/yudingyu/tree/2cf0b8bd96f0287300c32192f18e0c5c9773d226).
 
-## Getting started
+## Model
+
+`smldr.py` includes the following RecBole-based implementations:
+
+- `SMLDRSASRecTransfer`: SASRec backbone.
+- `SMLDRBERT4RecTransfer`: BERT4Rec backbone.
+- `SMLDRGRU4RecTransfer`: GRU4Rec backbone.
+
+The shared model implements personalized exploration weights, target category
+distributions, dual-branch encoding, complementary gating, joint training losses,
+and standardized score fusion. Each class retains `calculate_loss(interaction)`
+and `full_sort_predict(interaction)` for integration into a training/evaluation
+pipeline. The class bodies and sequence-index helper are unchanged from the full
+snapshot; only the experiment orchestration and imports were removed.
+
+Install the dependencies in a compatible Python environment:
 
 ```bash
-git clone https://github.com/18344556815/yudingyu.git
-cd yudingyu
 python -m pip install -r requirements.txt
 ```
 
-Extract the data as described below before running training or evaluation.
+Choose a PyTorch build compatible with your CUDA environment if using a GPU.
+The dependency list is not an exact lock of the original training environment.
 
-## Layout
+Import the required model class in your own pipeline:
+
+```python
+from smldr import SMLDRSASRecTransfer
+
+# config and dataset are prepared with RecBole in your own pipeline.
+model = SMLDRSASRecTransfer(config, dataset).to(config["device"])
+```
+
+Dataset configuration must load the provided item-category field `class` and
+the sequential interaction fields. Preserve the original item mapping and model
+configuration when loading a saved state dictionary.
+
+### Personalized inference
+
+Personalized `w_u` is retained by default (`inference_use_wu=True`). Fusion uses
 
 ```text
-recstest/SMLDR/   Model, reranking baselines, metrics, and shared evaluation helpers
-tools/           Training, validation selection, and inference entry points
-preprocessing/   Optional raw-data conversion tools and third-party license
-datasets/        Dataset statistics and extracted benchmark files
-data/            Three processed benchmark ZIP archives
-scripts/         Runnable example and data verification utility
+final_score = standardized_accuracy_score
+              + final_div_weight * w_u * standardized_diversity_score
 ```
 
-The former `D3Rec/` directory has been removed. Use `tools/` for experiments,
-`preprocessing/` for optional conversion, and `datasets/` for extracted data.
-Dataset identifiers and model module names are unchanged.
+To apply an inference coefficient chosen on validation data after loading the
+trained model in your pipeline:
 
-
-- `data/`: processed ML-1M, Anime, and Steam Game archives.
-- `recstest/SMLDR/SMLDR_framework_transfer_multibackbone_rejectprior.py`: model and losses.
-- `recstest/SMLDR/smldr_transfer_common.py`: data helpers and evaluation.
-- `recstest/SMLDR/alpha_ndcg.py`: alpha-NDCG implementation.
-- `tools/run_smldr_framework_mmr_dpp_unified.py`: training and baseline runner.
-- `tools/select_smldr_final_div_weight_on_valid.py`: validation selection and optional one-time test.
-- `tools/infer_smldr_final_div_weight_sweep.py`: test-set control curves.
-- `preprocessing/`: optional preprocessing/export utilities and their third-party license.
-- `data_manifest.json`: dataset statistics, file sizes and SHA-256 checksums.
-
-The scripts resolve imports and dataset locations relative to the repository root. Run commands from the repository root.
-
-## Environment
-
-Use the environment from the Linux training machine for exact reproduction.
-`requirements.txt` lists direct dependencies and is not an experimentally verified
-version lock. Export the actual training environment before publishing final results:
-
-```bash
-python -m pip freeze > training-environment.txt
+```python
+model.inference_use_wu = True
+model.final_div_weight = selected_lambda_f
+model.eval()
 ```
 
-## Processed data
+`selected_lambda_f` is supplied by the caller. This model module does not perform
+validation selection itself. The previous full experiment snapshot contains the
+selector that maximizes validation `AlphaNDCG@20`, saves the choice, and then
+evaluates that choice once on test data with personalized `w_u` enabled.
 
-| Benchmark | Users | Items | Categories | Maximum history length |
+## Processed datasets
+
+| Dataset archive | Users | Items | Categories | Maximum history length |
 |---|---:|---:|---:|---:|
-| movie_shared_811 | 5,148 | 2,380 | 18 | 200 |
-| anime_d3rec_811 | 10,716 | 3,881 | 21 | 100 |
-| game_d3rec_c20_811 | 31,572 | 6,070 | 12 | 200 |
+| [ML-1M](data/movie_shared_811.zip) | 5,148 | 2,380 | 18 | 200 |
+| [Anime](data/anime_d3rec_811.zip) | 10,716 | 3,881 | 21 | 100 |
+| [Steam Game](data/game_d3rec_c20_811.zip) | 31,572 | 6,070 | 12 | 200 |
 
-These counts are read from the existing processed dataset metadata, not recomputed
-from the raw datasets. All three metadata files specify an 8:1:1 split.
-The Anime metadata records `order_mode=d3rec`, which follows its original
+Statistics come from the processed benchmark metadata. All three benchmarks
+record an 8:1:1 split. Anime records `order_mode=d3rec`, which follows its original
 preprocessing order rather than guaranteeing chronological ordering.
 
-The processed archives are included in [`data/`](data/):
-
-- [ML-1M](data/movie_shared_811.zip)
-- [Anime](data/anime_d3rec_811.zip)
-- [Steam Game](data/game_d3rec_c20_811.zip)
-
-Clone the repository or download its ZIP, then run these commands from the repository root:
+Extract from the repository root:
 
 ```bash
 python -m zipfile -e data/movie_shared_811.zip .
 python -m zipfile -e data/anime_d3rec_811.zip .
 python -m zipfile -e data/game_d3rec_c20_811.zip .
-python scripts/verify_data.py
 ```
 
-Each archive extracts into `datasets/<dataset>/` and contains `.train.inter`,
-`.valid.inter`, `.test.inter`, `.item`, and statistics. The reorganized archives
-preserve all original item and interaction bytes; only directory paths changed.
-Do not randomly repartition them. The ZIP archives are tracked in Git; extracted
-interaction and item files are ignored. SHA-256 checksums are recorded in
-`data_manifest.json`. See `THIRD_PARTY_NOTICES.md` for source and licensing information.
+Each archive creates `datasets/<dataset>/` containing `.train.inter`,
+`.valid.inter`, `.test.inter`, `.item`, and `.stats.json` files. Retain these splits
+and dataset identifiers. The ZIP files and all 12 interaction/item files are
+unchanged from the preceding full release; checksums are in `data/manifest.json`.
 
-## Training and validation example
+## Sources and verification
 
-An Anime/SASRec example uses the configuration supplied by the authors; it is not
-a claim that this setting reproduces every final paper table:
+Backbones are imported from [RecBole](https://github.com/RUCAIBox/RecBole).
+Dataset conversion followed the previously prepared
+[D3Rec-aligned benchmark](https://github.com/c0natus/D3Rec); this minimal version
+does not include third-party preprocessing source code.
 
-```bash
-bash scripts/anime_sasrec.sh train
-bash scripts/anime_sasrec.sh valid /path/to/SASRec-checkpoint.pth
-bash scripts/anime_sasrec.sh select-and-test /path/to/SASRec-checkpoint.pth
-```
+MovieLens source: [ML-1M](https://grouplens.org/datasets/movielens/1m/).
+Its [original README](https://files.grouplens.org/datasets/movielens/ml-1m-README.txt)
+governs dataset use and requires separate permission for redistribution.
+The precise upstream versions and redistribution terms of the local Anime and
+Steam benchmarks remain to be confirmed. Inclusion here does not grant additional
+dataset rights. No license has been selected for the original SMLDR code.
 
-The training runner selects its checkpoint using validation Recall@20. The
-validation selector uses AlphaNDCG@20 to select the inference fusion coefficient
-from the declared grid, writes the selection first, and only then evaluates test
-data when `--validation-only` is absent. Do not select a main-result coefficient
-from the test sweep. Test sweeps are for reporting the prespecified control curve.
-
-Personalized inference weights are enabled by default. The example explicitly
-passes `--enable-inference-wu`, so score fusion uses
-`standardized_accuracy_score + lambda_f * w_u * standardized_diversity_score`.
-The same personalized setting is used for validation selection and final testing.
-The explicit `--disable-inference-wu` option remains available for ablation.
-Training fusion strength and inference fusion strength are separate settings.
-Pass the actual training hyperparameters
-when loading a checkpoint: the validation script checks for mismatches.
-
-Selection writes `<output_stem>_validation_sweep.csv` for all candidate weights
-and `<output_stem>_selection.json` for the locked choice and inference settings.
-Without `--validation-only`, the requested output CSV contains the single test
-result at the selected weight. `InferenceUseWu` / `inference_use_wu` records
-whether personalized weights were used.
-
-## Evaluation protocol
-
-The bundled grouped evaluator uses the training-history tail as input. Validation
-targets are grouped by user and training items are masked. At test time, targets
-are grouped test items and training plus validation items are masked; the sequence
-input still uses training history. This is not rolling insertion of test feedback.
-Dataset construction uses split files to align item IDs; the selector does not use
-test metrics to choose the fusion coefficient.
-
-## Checks
-
-```bash
-python tools/test_select_smldr_final_div_weight_on_valid.py
-python scripts/verify_data.py
-```
-
-The final Linux experiment environment has not been bundled, and GPU reproduction
-has not been rerun for this snapshot. See `RELEASE_STATUS.md` for the verification
-scope and remaining reproducibility details.
+The extraction was checked for Python syntax, unresolved internal dependencies,
+and equivalence of all model classes to the full snapshot. All three archives
+and 12 item/interaction files passed their recorded SHA-256 checksums. GPU
+training/inference and an exact environment lock have not been revalidated.

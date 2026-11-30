@@ -1,9 +1,5 @@
-# Dependency names only: not a verified lock of the Linux training environment.
-# Install a CUDA-compatible PyTorch build separately if necessary.
+# Direct model dependencies; not a lock of the training environment.
+# Select a CUDA-compatible torch build separately when required.
 torch
 recbole
 numpy<2
-pandas
-scipy
-scikit-learn
-tqdm

@@ -1,5 +1,5 @@
 {
-  "status": "Processed archives extract into datasets/; original data records and split checksums preserved.",
+  "status": "Model-only publication; processed archives, data records, and split checksums are unchanged.",
   "datasets": {
     "movie_shared_811": {
       "statistics": {
